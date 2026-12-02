@@ -13,6 +13,8 @@ dot-config/opencode/bun.lock
 dot-claude/*
 !dot-claude/
 !dot-claude/CLAUDE.md
+!dot-claude/bin/
+!dot-claude/bin/**
 !dot-claude/commands/
 !dot-claude/commands/**
 !dot-claude/hooks/

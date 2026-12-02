@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Start a Claude Code session in its own git worktree, in a new cmux workspace.
+# Called by the delegate-worktree and fanout skills; see usage below.
+
+set -euo pipefail
+export CMUX_QUIET=1
+
+usage() {
+  cat <<'EOF'
+usage: worktree-session [options] <name> < prompt
+
+Open a cmux workspace titled <title>, run `worktree create <name> <prompt>` in
+it, wait until the Claude Code session has booted, then open a pane to its
+right with a terminal in the worktree and, given --url, a browser tab.
+
+The prompt on stdin is the session's first message, passed through untouched,
+exactly as if typed: a leading slash command runs as a command.
+
+options:
+  --repo <path>      any directory in the repo (default: current directory);
+                     the session always branches from the main checkout
+  --title <title>    workspace title (default: <name>)
+  --group <ref>      add the workspace to this workspace group; `caller` means
+                     the group of the workspace running this, if it has one
+  --url <url>        open this URL in a browser tab beside the second terminal
+  --focus            focus the new workspace
+  --timeout <secs>   how long to wait for the session to boot (default: 300)
+
+Prints the workspace ref and the worktree path, tab-separated. If the session
+hasn't booted in time, prints its screen to stderr, leaves the workspace open,
+and exits 1.
+EOF
+}
+
+die() {
+  echo "worktree-session: $1" >&2
+  exit 2
+}
+
+main_checkout() {
+  git -C "$1" worktree list --porcelain | sed -n '1s/^worktree //p'
+}
+
+caller_group() {
+  local ws
+  ws=$(cmux identify | jq -r .caller.workspace_ref)
+  cmux workspace-group list --json |
+    jq -r --arg ws "$ws" '.groups[] | select(.member_workspace_refs | index($ws)) | .ref'
+}
+
+create_workspace() {
+  local args=(new-workspace --name "$title" --cwd "$main" --focus "$focus"
+    --env "WORKTREE_SESSION_PROMPT=$prompt"
+    --command "worktree create $name \"\$WORKTREE_SESSION_PROMPT\"")
+
+  if [[ -n $group ]]; then
+    args+=(--group "$group" --group-placement end)
+  fi
+
+  cmux "${args[@]}" | grep -o 'workspace:[0-9]*'
+}
+
+booted() {
+  [[ -d $worktree ]] &&
+    cmux top --workspace "$ws" --format tsv | cut -f5 | grep -q ':tag:claude_code$'
+}
+
+await_boot() {
+  local deadline=$((SECONDS + timeout))
+
+  until booted; do
+    if ((SECONDS >= deadline)); then
+      echo "worktree-session: $name hasn't booted after ${timeout}s. Its screen:" >&2
+      cmux read-screen --workspace "$ws" --lines 30 >&2
+      exit 1
+    fi
+    sleep 2
+  done
+}
+
+open_side_pane() {
+  local pane
+  pane=$(cmux new-pane --type terminal --direction right --workspace "$ws" \
+    --command "cd '$worktree' && clear" | grep -o 'pane:[0-9]*')
+
+  if [[ -n $url ]]; then
+    cmux new-surface --type browser --pane "$pane" --workspace "$ws" --url "$url" >/dev/null
+  fi
+}
+
+repo=$PWD title='' group='' url='' focus=false timeout=300
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --repo) repo=$2; shift 2 ;;
+    --title) title=$2; shift 2 ;;
+    --group) group=$2; shift 2 ;;
+    --url) url=$2; shift 2 ;;
+    --focus) focus=true; shift ;;
+    --timeout) timeout=$2; shift 2 ;;
+    -h | --help) usage; exit 0 ;;
+    -*) die "unknown option $1" ;;
+    *) break ;;
+  esac
+done
+
+[[ $# -eq 1 ]] || { usage >&2; exit 2; }
+name=$1
+[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
+  die "name must be letters, digits, '.', '_' and '-': $name"
+
+prompt=$(cat)
+[[ -n $prompt ]] || die "no prompt on stdin"
+
+main=$(main_checkout "$repo" 2>/dev/null) || die "not in a git repository: $repo"
+worktree=$main/.claude/worktrees/$name
+[[ ! -e $worktree ]] || die "worktree already exists: $worktree"
+
+title=${title:-$name}
+[[ $group != caller ]] || group=$(caller_group)
+
+ws=$(create_workspace)
+await_boot
+open_side_pane
+
+printf '%s\t%s\n' "$ws" "$worktree"

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# List the open child tickets of a GitHub parent issue, with the status that
+# decides whether each one gets a session. See usage below.
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: frontier [--ready-label <label>] <issue-url | owner/repo#number>
+
+Prints JSON:
+
+  {"parent":  {"number", "title", "url", "kind"},
+   "tickets": [{"number", "title", "url", "status"}, ...]}
+
+kind is `wayfinder` when the parent is labelled wayfinder:map, else `tickets`.
+tickets holds the parent's open sub-issues. status is the first that applies:
+
+  claimed:<login>,...    it has assignees
+  blocked:<n>,...        the open tickets blocking it
+  not-ready:<label>,...  kind `tickets` only: it lacks the ready label (lists
+                         its labels, or `unlabelled`)
+  frontier               open, unclaimed, unblocked, and ready
+
+--ready-label is the repo's label for the ready-for-agent triage role
+(default: ready-for-agent).
+EOF
+}
+
+ready_label=ready-for-agent
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --ready-label) ready_label=$2; shift 2 ;;
+    -h | --help) usage; exit 0 ;;
+    -*) usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+
+if [[ $# -ne 1 ]]; then
+  usage >&2
+  exit 2
+fi
+
+if [[ $1 =~ ^https://github\.com/([^/]+)/([^/]+)/issues/([0-9]+) ]] ||
+   [[ $1 =~ ^([^/#]+)/([^/#]+)#([0-9]+)$ ]]; then
+  owner=${BASH_REMATCH[1]}
+  repo=${BASH_REMATCH[2]}
+  number=${BASH_REMATCH[3]}
+else
+  echo "frontier: not a GitHub issue URL or owner/repo#number: $1" >&2
+  exit 2
+fi
+
+query='
+query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      number title url
+      labels(first: 20) { nodes { name } }
+      subIssues(first: 100) {
+        totalCount
+        nodes {
+          number title url state
+          labels(first: 20) { nodes { name } }
+          assignees(first: 10) { nodes { login } }
+          blockedBy(first: 50) { nodes { number state } }
+        }
+      }
+    }
+  }
+}'
+
+parent=$(gh api graphql -F owner="$owner" -F repo="$repo" -F number="$number" \
+  -f query="$query" --jq '.data.repository.issue')
+
+if jq -e '.subIssues.totalCount == 0' <<<"$parent" >/dev/null; then
+  echo "frontier: $owner/$repo#$number has no sub-issues" >&2
+  exit 1
+fi
+
+if jq -e '.subIssues.totalCount > (.subIssues.nodes | length)' <<<"$parent" >/dev/null; then
+  echo "frontier: more than 100 sub-issues; only the first 100 are listed" >&2
+fi
+
+jq --arg ready "$ready_label" '
+  (if [.labels.nodes[].name] | index("wayfinder:map") then "wayfinder" else "tickets" end) as $kind
+  | def status:
+      ([.assignees.nodes[].login]) as $assignees
+      | ([.blockedBy.nodes[] | select(.state == "OPEN") | .number | tostring]) as $blockers
+      | ([.labels.nodes[].name]) as $labels
+      | if ($assignees | length) > 0 then "claimed:" + ($assignees | join(","))
+        elif ($blockers | length) > 0 then "blocked:" + ($blockers | join(","))
+        elif $kind == "tickets" and ($labels | index($ready) | not) then
+          "not-ready:" + (if ($labels | length) > 0 then $labels | join(",") else "unlabelled" end)
+        else "frontier" end;
+  {
+    parent: {number, title, url, kind: $kind},
+    tickets: [.subIssues.nodes[] | select(.state == "OPEN") | {number, title, url, status: status}]
+  }
+' <<<"$parent"
