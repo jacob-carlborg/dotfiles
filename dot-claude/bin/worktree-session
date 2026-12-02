@@ -10,8 +10,9 @@ usage() {
 usage: worktree-session [options] <name> < prompt
 
 Open a cmux workspace titled <title>, run `worktree create <name> <prompt>` in
-it, wait until the Claude Code session has booted, then open a pane to its
-right with a terminal in the worktree and, given --url, a browser tab.
+it, and wait until the Claude Code session has booted. `worktree create` opens
+a pane to the session's right with a terminal in the worktree and, given
+--url, a browser tab.
 
 The prompt on stdin is the session's first message, passed through untouched,
 exactly as if typed: a leading slash command runs as a command.
@@ -48,10 +49,18 @@ caller_group() {
     jq -r --arg ws "$ws" '.groups[] | select(.member_workspace_refs | index($ws)) | .ref'
 }
 
+create_command() {
+  if [[ -n $url ]]; then
+    echo "worktree create --url \"\$WORKTREE_SESSION_URL\" $name \"\$WORKTREE_SESSION_PROMPT\""
+  else
+    echo "worktree create $name \"\$WORKTREE_SESSION_PROMPT\""
+  fi
+}
+
 create_workspace() {
   local args=(new-workspace --name "$title" --cwd "$main" --focus "$focus"
-    --env "WORKTREE_SESSION_PROMPT=$prompt"
-    --command "worktree create $name \"\$WORKTREE_SESSION_PROMPT\"")
+    --env "WORKTREE_SESSION_PROMPT=$prompt" --env "WORKTREE_SESSION_URL=$url"
+    --command "$(create_command)")
 
   if [[ -n $group ]]; then
     args+=(--group "$group" --group-placement end)
@@ -76,16 +85,6 @@ await_boot() {
     fi
     sleep 2
   done
-}
-
-open_side_pane() {
-  local pane
-  pane=$(cmux new-pane --type terminal --direction right --workspace "$ws" \
-    --command "cd '$worktree' && clear" | grep -o 'pane:[0-9]*')
-
-  if [[ -n $url ]]; then
-    cmux new-surface --type browser --pane "$pane" --workspace "$ws" --url "$url" >/dev/null
-  fi
 }
 
 repo=$PWD title='' group='' url='' focus=false timeout=300
@@ -121,6 +120,5 @@ title=${title:-$name}
 
 ws=$(create_workspace)
 await_boot
-open_side_pane
 
 printf '%s\t%s\n' "$ws" "$worktree"

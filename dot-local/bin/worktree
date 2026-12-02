@@ -9,7 +9,16 @@ function usage
     echo "commands:"
     echo "  switch [name]            switch to a worktree, picking with fzf when no name is"
     echo "                           given (prints the path; the fish wrapper cds there)"
-    echo "  create <name> [args...]  create a worktree and start Claude in it"
+    echo "  create [--url <url>] <name> [args...]"
+    echo "                           create a worktree and start Claude in it. In cmux, also"
+    echo "                           opens a terminal in the worktree to the right, with <url>"
+    echo "                           in a browser tab beside it. <url> defaults to the GitHub"
+    echo "                           issue whose number ends <name>, as in fix-receipt-5954"
+    echo "  side-pane <pid> <path> [url]"
+    echo "                           once the worktree at <path> exists, open a terminal in it"
+    echo "                           to the right, with <url> in a browser tab beside it. <url>"
+    echo "                           defaults to the issue whose number ends the directory name."
+    echo "                           Gives up when process <pid> exits first"
     echo "  done [name]              remove a worktree, its branch and its database. With no"
     echo "                           name, removes the worktree you are in, or picks with fzf."
     echo "                           Runs from the main checkout (the fish wrapper cds there first)"
@@ -183,17 +192,74 @@ function name_cmux_workspace -a name --description "rename the cmux workspace we
     and cmux workspace rename $CMUX_WORKSPACE_ID --title $name >/dev/null
 end
 
+function open_side_pane_in_background -a name url --description "open the side pane once the worktree exists, without waiting for it"
+    set -q CMUX_WORKSPACE_ID
+    or return 0
+
+    set -l worktree (main_path)/.claude/worktrees/$name
+
+    fish --no-config (path resolve (status filename)) side-pane $fish_pid $worktree $url >/dev/null 2>&1 &
+    disown
+end
+
 function cmd_create
+    argparse --stop-nonopt 'url=' -- $argv
+    or return 1
+
     if test (count $argv) -lt 1
-        echo "usage: worktree create <name> [claude args...]" >&2
+        echo "usage: worktree create [--url <url>] <name> [claude args...]" >&2
         return 1
     end
+
+    require_repo
+    or return 1
 
     set -l name $argv[1]
 
     name_cmux_workspace $name
+    open_side_pane_in_background $name $_flag_url
 
     exec claude-swap run -- --worktree $name --name $name --remote-control (basename (pwd))/$name $argv[2..-1]
+end
+
+function wait_for_directory -a pid path --description "wait for path to exist, while process pid runs"
+    while kill -0 $pid 2>/dev/null
+        test -d $path
+        and return 0
+
+        sleep 1
+    end
+
+    return 1
+end
+
+function issue_url -a name --description "the URL of the GitHub issue whose number ends name, as in fix-receipt-5954"
+    set -l match (string match -r -- '(?:^|-)([0-9]+)$' $name)
+    or return 1
+
+    gh issue view $match[2] --json url --jq .url 2>/dev/null
+end
+
+function cmd_side_pane -a pid worktree url
+    if test (count $argv) -lt 2 -o (count $argv) -gt 3
+        echo "usage: worktree side-pane <pid> <path> [url]" >&2
+        return 1
+    end
+
+    if test -z "$url"
+        set url (issue_url (basename $worktree))
+    end
+
+    wait_for_directory $pid $worktree
+    or return 1
+
+    set -lx CMUX_QUIET 1
+    set -l pane (cmux new-pane --type terminal --direction right --command "cd "(string escape -- $worktree)" && clear" | string match -r 'pane:[0-9]+')
+    or return 1
+
+    if test -n "$url"
+        cmux new-surface --type browser --pane $pane --url $url >/dev/null
+    end
 end
 
 function cmd_done -a name
@@ -236,6 +302,8 @@ switch "$argv[1]"
         cmd_switch $argv[2..-1]
     case create
         cmd_create $argv[2..-1]
+    case side-pane
+        cmd_side_pane $argv[2..-1]
     case done
         cmd_done $argv[2..-1]
     case main
