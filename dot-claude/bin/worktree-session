@@ -51,15 +51,19 @@ caller_group() {
 
 create_command() {
   if [[ -n $url ]]; then
-    echo "worktree create --url \"\$WORKTREE_SESSION_URL\" $name \"\$WORKTREE_SESSION_PROMPT\""
+    echo "worktree create --url \"\$WORKTREE_SESSION_URL\" $name $(prompt_argument)"
   else
-    echo "worktree create $name \"\$WORKTREE_SESSION_PROMPT\""
+    echo "worktree create $name $(prompt_argument)"
   fi
+}
+
+prompt_argument() {
+  echo '"$(cat "$WORKTREE_SESSION_PROMPT_FILE")"'
 }
 
 create_workspace() {
   local args=(new-workspace --name "$title" --cwd "$main" --focus "$focus"
-    --env "WORKTREE_SESSION_PROMPT=$prompt" --env "WORKTREE_SESSION_URL=$url"
+    --env "WORKTREE_SESSION_PROMPT_FILE=$prompt_file" --env "WORKTREE_SESSION_URL=$url"
     --command "$(create_command)")
 
   if [[ -n $group ]]; then
@@ -108,8 +112,10 @@ name=$1
 [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
   die "name must be letters, digits, '.', '_' and '-': $name"
 
-prompt=$(cat)
-[[ -n $prompt ]] || die "no prompt on stdin"
+prompt_file=$(mktemp "${TMPDIR:-/tmp}/worktree-session.XXXXXX")
+trap 'rm -f "$prompt_file"' EXIT
+cat >"$prompt_file"
+[[ -s $prompt_file ]] || die "no prompt on stdin"
 
 main=$(main_checkout "$repo" 2>/dev/null) || die "not in a git repository: $repo"
 worktree=$main/.claude/worktrees/$name
