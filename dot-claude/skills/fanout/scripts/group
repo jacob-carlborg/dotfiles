@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Print the cmux workspace group a fanout's sessions go in, creating it only
+# when there is none to reuse. See usage below.
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: group --cwd <checkout> <parent-number> <group-name>
+
+Prints the ref of the group to put the sessions in, the first that exists:
+
+  1. a group whose name starts with `#<parent-number> `, the group an earlier
+     fanout of the same parent created
+  2. the group of the workspace running this
+  3. a new group named <group-name>, its anchor workspace in <checkout>
+EOF
+}
+
+cwd=''
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --cwd) cwd=$2; shift 2 ;;
+    -h | --help) usage; exit 0 ;;
+    -*) usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+
+[[ $# -eq 2 && -n $cwd ]] || { usage >&2; exit 2; }
+number=$1 name=$2
+
+groups() {
+  cmux workspace-group list --json | jq -r "first($1) // empty" "${@:2}"
+}
+
+parent_group() {
+  groups '.groups[] | select(.name | startswith($prefix)) | .ref' \
+    --arg prefix "#$number "
+}
+
+caller_group() {
+  groups '.groups[] | select(.member_workspace_refs | index($ws)) | .ref' \
+    --arg ws "$(cmux identify | jq -r .caller.workspace_ref)"
+}
+
+new_group() {
+  CMUX_QUIET=1 cmux workspace-group create --name "$name" --cwd "$cwd" |
+    sed -n 's/^OK //p'
+}
+
+ref=$(parent_group)
+[[ -n $ref ]] || ref=$(caller_group)
+[[ -n $ref ]] || ref=$(new_group)
+echo "$ref"

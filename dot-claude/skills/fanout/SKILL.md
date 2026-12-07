@@ -7,8 +7,8 @@ description: Fan a parent issue out into parallel Claude Code sessions, one cmux
 
 Take a parent issue, find its frontier tickets, and open one cmux workspace per
 ticket, with a Claude Code session working that ticket in its own worktree. The
-workspaces go in one new workspace group. The user then drives every session
-from its own workspace.
+workspaces go in the parent's workspace group, created on the first fanout of
+that parent. The user then drives every session from its own workspace.
 
 The new sessions are **fully disconnected** from this one. Each gets
 everything it needs from its initial prompt and from the tracker. This session
@@ -70,15 +70,17 @@ skipped list and stop.
   session.
 
 The group and titles go into single quotes below, so leave `'` out of them.
-Check `cmux workspace-group list` and `git worktree list` for clashes first.
+Check `git worktree list` for clashes first.
 
-### 4. Create the group
+### 4. Find or create the group
 
 ```bash
-CMUX_QUIET=1 cmux workspace-group create --name '<group>' --cwd <checkout>
+<skill-dir>/scripts/group --cwd <checkout> <parent-number> '<group>'
 ```
 
-Prints `OK workspace_group:<g>`. cmux gives the group a generated anchor
+It prints `workspace_group:<g>`: the group an earlier fanout of this parent
+made, else the group of the workspace running this session, else a new group
+named `<group>`. `--help` gives the order. A new group gets a generated anchor
 workspace, a plain shell that serves as the group header. That is how the
 user's other groups look too, so leave it.
 
@@ -116,7 +118,7 @@ report to the user in their own workspaces.
 
 ## Related
 
-- Re-run this skill as tickets close. The next frontier gets its own group.
+- Re-run this skill as tickets close. The next frontier joins the same group.
 - `cmux workspace-group delete workspace_group:<g> --close-workspaces` closes
   the group and every workspace in it once the sessions are done.
 - `worktree done <session-name>` removes a session's worktree, its branch,
