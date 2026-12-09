@@ -37,6 +37,8 @@ first.
 When code seems to need a comment explaining why, treat that as a sign of a
 workaround: look for the straightforward version that needs no explanation
 first. A comment that justifies a workaround is a fig leaf, not permission.
+`~/.claude/rules/comments.md` holds the ladder of alternatives to try before
+writing any comment, in every language; if it has not loaded, read it first.
 
 ### Self-review before presenting code (mandatory)
 
@@ -57,6 +59,9 @@ pass as Sandi Metz performing a code review. Check at minimum:
   models, no ActiveRecord access outside the domain objects).
 - Classes under ~100 lines, methods under ~5 lines, at most 4 parameters.
 - Tests touch only public interfaces.
+- Every comment the change adds went through the ladder in
+  `~/.claude/rules/comments.md`; each one kept is in the summary with its
+  reason outside the codebase.
 
 Refactor what the review finds in code this change adds or rewrites before
 presenting. For violations in surrounding pre-existing code, list them in your

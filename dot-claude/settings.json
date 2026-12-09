@@ -50,6 +50,11 @@
             "type": "command",
             "command": "~/.claude/hooks/ruby-lint.sh",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/comment-check.rb",
+            "timeout": 10
           }
         ]
       }
