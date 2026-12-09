@@ -62,14 +62,13 @@ skipped list and stop.
 - **Group:** `#<parent-number> <short parent name>`, e.g. `#1 AirDC++ Mac v1
   spec` for "Wayfinder: v1 spec for a Mac-native AirDC++ App". Drop a
   `Wayfinder:` prefix. Write it in English even when the parent isn't.
-- **Workspace title:** `#<number> <short noun phrase>`, three to five words
-  that tell the tickets apart in the sidebar, e.g. `#7 Daemon TLS trust`.
-- **Session name:** the kind's prefix, the ticket number, then the same phrase
-  in kebab-case, e.g. `wayfinder-7-daemon-tls-trust` or
-  `issue-42-retry-failed-uploads`. It names the worktree, its branch, and the
-  session.
+- **Session name:** the kind's prefix, the ticket number, then a short noun
+  phrase of three to five words in kebab-case that tells the tickets apart in
+  the sidebar, e.g. `wayfinder-7-daemon-tls-trust` or
+  `issue-42-retry-failed-uploads`. It names the workspace, the worktree, its
+  branch, and the session.
 
-The group and titles go into single quotes below, so leave `'` out of them.
+The group goes into single quotes below, so leave `'` out of it.
 Check `git worktree list` for clashes first.
 
 ### 4. Find or create the group
@@ -90,7 +89,7 @@ For each frontier ticket, in the order `frontier` printed them:
 
 ```bash
 printf '%s' '<initial prompt>' | ~/.claude/bin/worktree-session --repo <checkout> \
-  --title '<workspace title>' --group workspace_group:<g> --url <ticket-url> <session-name>
+  --group workspace_group:<g> --url <ticket-url> <session-name>
 ```
 
 Give the Bash call a 600000 ms timeout: the script waits for the session to

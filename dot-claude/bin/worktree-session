@@ -9,7 +9,7 @@ usage() {
   cat <<'EOF'
 usage: worktree-session [options] <name> < prompt
 
-Open a cmux workspace titled <title>, run `worktree create <name> <prompt>` in
+Open a cmux workspace titled <name>, run `worktree create <name> <prompt>` in
 it, and wait until the Claude Code session has booted. `worktree create` opens
 a pane to the session's right with a terminal in the worktree and, given
 --url, a browser tab.
@@ -20,7 +20,6 @@ exactly as if typed: a leading slash command runs as a command.
 options:
   --repo <path>      any directory in the repo (default: current directory);
                      the session always branches from the main checkout
-  --title <title>    workspace title (default: <name>)
   --group <ref>      add the workspace to this workspace group; `caller` means
                      the group of the workspace running this, if it has one
   --url <url>        open this URL in a browser tab beside the second terminal
@@ -62,7 +61,7 @@ prompt_argument() {
 }
 
 create_workspace() {
-  local args=(new-workspace --name "$title" --cwd "$main" --focus "$focus"
+  local args=(new-workspace --name "$name" --cwd "$main" --focus "$focus"
     --env "WORKTREE_SESSION_PROMPT_FILE=$prompt_file" --env "WORKTREE_SESSION_URL=$url"
     --command "$(create_command)")
 
@@ -91,12 +90,11 @@ await_boot() {
   done
 }
 
-repo=$PWD title='' group='' url='' focus=false timeout=300
+repo=$PWD group='' url='' focus=false timeout=300
 
 while [[ $# -gt 0 ]]; do
   case $1 in
     --repo) repo=$2; shift 2 ;;
-    --title) title=$2; shift 2 ;;
     --group) group=$2; shift 2 ;;
     --url) url=$2; shift 2 ;;
     --focus) focus=true; shift ;;
@@ -121,7 +119,6 @@ main=$(main_checkout "$repo" 2>/dev/null) || die "not in a git repository: $repo
 worktree=$main/.claude/worktrees/$name
 [[ ! -e $worktree ]] || die "worktree already exists: $worktree"
 
-title=${title:-$name}
 [[ $group != caller ]] || group=$(caller_group)
 
 ws=$(create_workspace)
