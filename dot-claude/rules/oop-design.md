@@ -43,7 +43,7 @@ Good — name the duck (`process_payment`) and let each receiver decide how:
 ```ruby
 class PaymentProcessor
   def process(payments, order)
-    payments.each { _1.process_payment(order) }
+    payments.each { it.process_payment(order) }
   end
 end
 
@@ -204,7 +204,7 @@ class ReportsProcessor
     @error_tracker = error_tracker
   end
 
-  def process = reportable.each { SendSingleReportJob.perform_async(_1.id) }
+  def process = reportable.each { SendSingleReportJob.perform_async(it.id) }
 
   private
 

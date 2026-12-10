@@ -51,7 +51,7 @@ class Subscription
   def self.from_attributes(**attributes) = new(Record.new(**attributes))
 
   def self.expiring_within(period)
-    Record.expiring_within(period).map { new(_1) }
+    Record.expiring_within(period).map { new(it) }
   end
 
   def initialize(record)
@@ -99,7 +99,7 @@ objects to decide, persist, invoke collaborators.
 ```ruby
 def process
   report_failed(failed_transactions)
-  reportable_transactions.each { SendReportJob.perform_async(_1.id) }
+  reportable_transactions.each { SendReportJob.perform_async(it.id) }
 end
 
 private

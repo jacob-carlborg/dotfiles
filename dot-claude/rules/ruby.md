@@ -18,8 +18,8 @@ paths:
 - If a method declaration fits within a single line and within 80 columns, use
   endless method syntax (`def name(args) = body`). Otherwise use the standard
   `def ... end` form. Don't change existing methods unless explicitly told so.
-- For single line blocks. For Ruby 3.4+, prefer implicit block argument.
-  Older versions, use numbered block parameters.
+- In single-line blocks, use the implicit `it` parameter on Ruby 3.4+ and
+  numbered parameters (`_1`) on older Rubies.
 - When adding a class or module in a new namespace, use the compact
   `class Namespace::Class` syntax instead of nested `module Namespace`
   blocks, and don't create an empty `module Namespace` file just to hold the
