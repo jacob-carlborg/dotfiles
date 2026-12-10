@@ -54,13 +54,13 @@ For each modified file, walk the hunks. A hunk is the `@@ -a,b +c,d @@` block
 plus its body. You need the per-hunk `-` (removed/changed) line ranges in the
 **old** file (pre-change) — those are the lines you'll blame.
 
-Skip:
-- Untracked files (no blame possible — ask the user how to handle them; usually
-    they belong in a fresh commit, not a fixup).
-- Files that are pure additions (`new file mode`) — same: not a fixup, ask.
-- Files that are pure deletions (`deleted file mode`) — blame the commit that
-    last touched the file as a whole (`git log -1 --format=%H -- <path>`), but
-    confirm with the user; deletions are often intentional new commits.
+Skip these and list them in the Step 5 report; they usually belong in a fresh
+commit, not a fixup:
+- Untracked files (no blame possible).
+- Files that are pure additions (`new file mode`).
+- Files that are pure deletions (`deleted file mode`). Name the commit that
+    last touched the file (`git log -1 --format=%H -- <path>`) in the report,
+    so the user can target it if the deletion belongs there.
 - Renames where the body is unchanged — no fixup needed.
 
 ## Step 3 — blame each hunk back to its origin commit
@@ -110,8 +110,8 @@ sensible commit history):
     git reset
 
     # Create a patch file for this group
-    # (write the file headers + selected hunks to /tmp/fixup-<sha>.patch)
-    git apply --cached /tmp/fixup-<sha>.patch
+    # (write the file headers + selected hunks to <scratchpad>/fixup-<sha>.patch)
+    git apply --cached <scratchpad>/fixup-<sha>.patch
     ```
 
     If `git apply --cached` rejects the patch (line numbers drift when multiple
@@ -138,8 +138,9 @@ sensible commit history):
 4. Move on to the next group. The remaining unstaged changes in the working
     tree should shrink with each commit.
 
-After the last group, the working tree should be clean. If it isn't, something
-was missed — show the user the leftover diff and ask.
+After the last group, the working tree should hold only the changes listed as
+skipped. If anything else is left, something was missed — show the user the
+leftover diff and ask.
 
 ## Step 5 — report
 
