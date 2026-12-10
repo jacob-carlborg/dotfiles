@@ -39,7 +39,7 @@ Maps: the listing's own map can't be reused (sites draw vector tiles; artifacts 
 ~/.claude/skills/listing-floorplan/static-map.sh LAT LON 13 960 600 site/img/map-omrade.png scratch/tiles  # ~9 km wide
 ```
 
-Width in metres = 960 × 156543 × cos(lat) / 2^zoom; put it in each map's `scale` caption. Read both images: they must show streets, not grey "Access blocked" tiles. The script sends its own identifying User-Agent because OSM's tile policy requires one; keep it, and keep the tile count to these two maps. CARTO basemaps now need an API key.
+Width in metres = 960 × 156543 × cos(lat) / 2^zoom; put it in each map's `scale` caption. Read both images: they must show streets, not grey "Access blocked" tiles. The script sends its own identifying User-Agent because OSM's tile policy requires one; keep it, and keep the tile count to these two maps. CARTO basemaps need an API key.
 
 ## 3. Map the rooms
 
