@@ -28,17 +28,10 @@ automatically when you touch matching files:
 - `ruby.md` — Ruby syntax style
 - `rails.md` — domain/persistence separation, services, value objects
 - `testing.md` — what to test, and where
+- `rspec.md` — matchers, test data, verifying doubles, shared examples
 
 If one of these has not loaded by the time you edit matching code, read it
 first.
-
-### Comments
-
-When code seems to need a comment explaining why, treat that as a sign of a
-workaround: look for the straightforward version that needs no explanation
-first. A comment that justifies a workaround is a fig leaf, not permission.
-`~/.claude/rules/comments.md` holds the ladder of alternatives to try before
-writing any comment, in every language; if it has not loaded, read it first.
 
 ### Self-review before presenting code (mandatory)
 

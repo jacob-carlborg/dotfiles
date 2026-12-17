@@ -32,3 +32,4 @@ dot-claude/skills/synced/
 dot-claude/skills/.trash/
 !dot-claude/rules/
 !dot-claude/rules/**
+dot-claude/rules/*/
