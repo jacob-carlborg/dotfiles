@@ -42,19 +42,24 @@
         ]
       }
     ],
-    "PostToolUse": [
+    "UserPromptSubmit": [
       {
-        "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/ruby-lint.sh",
-            "timeout": 60
-          },
+            "command": "~/.claude/hooks/turn.rb",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/comment-check.rb",
-            "timeout": 10
+            "command": "~/.claude/hooks/turn.rb",
+            "timeout": 120
           }
         ]
       }

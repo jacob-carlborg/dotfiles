@@ -1,7 +1,4 @@
-#!/usr/bin/env ruby
 # frozen_string_literal: true
-
-require "json"
 
 class Syntax
   NEVER = "(?!)"
@@ -19,8 +16,8 @@ class Syntax
     @trailing = /\s(?:#{trailing})\s.*\z/
   end
 
-  def comments(text)
-    text.lines(chomp: true).map { |line| comment(line) }.compact.grep_v(EXEMPT)
+  def comments(lines)
+    lines.map { |line| comment(line) }.compact.grep_v(EXEMPT)
   end
 
   private
@@ -73,35 +70,21 @@ module Syntaxes
   end
 end
 
-class Change
-  def initialize(payload)
-    @tool_input = payload.fetch("tool_input", {})
-    @response = Hash(payload["tool_response"])
-  end
+class CommentCheck
+  MAX_SHOWN_LENGTH = 120
 
-  def path
-    tool_input.fetch("file_path", "")
-  end
-
-  def in?(project_dir)
-    File.expand_path(path).start_with?(File.expand_path(project_dir) + File::SEPARATOR)
-  end
-
-  def added_comments(syntax)
-    remaining = counts(syntax.comments(before))
-    syntax.comments(after).reject { |comment| take(remaining, comment) }
+  def report(changes)
+    found = changes.map { |change| [change.path, added_comments(change)] }
+    found.reject! { |_path, comments| comments.empty? }
+    message(found) if found.any?
   end
 
   private
 
-  attr_reader :tool_input, :response
-
-  def before
-    tool_input.fetch("old_string") { response["originalFile"].to_s }
-  end
-
-  def after
-    tool_input.fetch("new_string") { tool_input.fetch("content", "") }
+  def added_comments(change)
+    syntax = Syntaxes.for(change.path)
+    remaining = counts(syntax.comments(change.removed))
+    syntax.comments(change.added).reject { |comment| take(remaining, comment) }
   end
 
   def counts(comments)
@@ -113,28 +96,19 @@ class Change
 
     counts[comment] -= 1
   end
-end
 
-class Report
-  MAX_SHOWN_LENGTH = 120
-
-  def initialize(path, comments)
-    @path = path
-    @comments = comments
-  end
-
-  def to_s
+  def message(found)
     <<~MESSAGE
-      This change to #{path} added comments:
-      #{comments.map { |comment| "  #{shorten(comment)}" }.join("\n")}
+      This turn added comments:
+      #{found.map { |path, comments| listing(path, comments) }.join("\n")}
 
-      Each one has to earn its place. Run it through the ladder in ~/.claude/rules/comments.md now: undo the workaround it justifies, delete it, say it in code, enforce it with a test, or move it to an ADR. Keep one only when the reason it records lives outside this codebase, and name that reason in your summary. Ignore any line above that is not a comment, such as a marker inside a string.
+      Each one has to earn its place. Run it through the ladder in ~/.claude/rules/comments.md now: undo the workaround it justifies, delete it, say it in code, enforce it with a test, or move it to an ADR. Keep one only when the reason it records lives outside this codebase, and name that reason in your summary. Ignore any line above that is not a comment, such as a marker inside a string, and any that you did not write, such as one from a merge or a checkout.
     MESSAGE
   end
 
-  private
-
-  attr_reader :path, :comments
+  def listing(path, comments)
+    ["#{path}:", *comments.map { |comment| "  #{shorten(comment)}" }].join("\n")
+  end
 
   def shorten(comment)
     return comment if comment.length <= MAX_SHOWN_LENGTH
@@ -142,12 +116,3 @@ class Report
     "#{comment[0, MAX_SHOWN_LENGTH - 1]}…"
   end
 end
-
-change = Change.new(JSON.parse($stdin.read))
-exit unless change.in?(ENV.fetch("CLAUDE_PROJECT_DIR", Dir.pwd))
-
-comments = change.added_comments(Syntaxes.for(change.path))
-exit if comments.empty?
-
-warn Report.new(change.path, comments)
-exit 2
