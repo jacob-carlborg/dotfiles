@@ -20,34 +20,12 @@ substitution, xargs, gh aliases and scripts all get around it.
 import json
 import os
 import re
-import shlex
 import sys
 
-SEPARATOR_CHARS = set(";&|()")
+from shell_commands import simple_commands, words
+
 MAX_DEPTH = 5
 GH_AUTH = re.compile(r"\bgh\b.*\bauth\b", re.DOTALL)
-
-
-def words(command):
-    lexer = shlex.shlex(command.replace("\n", ";"), posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    try:
-        return list(lexer)
-    except ValueError:
-        # Unbalanced quotes: fall back to splitting on whitespace and dropping
-        # quotes, which errs towards blocking.
-        return [w.strip("'\"") for w in re.findall(r"[^\s;&|()]+|[;&|()]+", command)]
-
-
-def simple_commands(tokens):
-    current = []
-    for token in tokens:
-        if set(token) <= SEPARATOR_CHARS:
-            yield current
-            current = []
-        else:
-            current.append(token)
-    yield current
 
 
 def gh_args(command):

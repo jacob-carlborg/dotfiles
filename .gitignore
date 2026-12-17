@@ -19,6 +19,7 @@ dot-claude/*
 !dot-claude/commands/**
 !dot-claude/hooks/
 !dot-claude/hooks/**
+dot-claude/hooks/**/__pycache__/
 !dot-claude/local-marketplace/
 !dot-claude/local-marketplace/**
 !dot-claude/plugins/blocklist.json

@@ -47,6 +47,9 @@ class BlockGhTokenTest(unittest.TestCase):
     def test_blocks_gh_auth_token(self):
         self.assert_blocked("gh auth token")
 
+    def test_blocks_gh_auth_token_after_comment(self):
+        self.assert_blocked("echo hi # a note\ngh auth token")
+
     def test_blocks_gh_auth_token_after_global_flag(self):
         self.assert_blocked("gh --hostname x auth token")
 

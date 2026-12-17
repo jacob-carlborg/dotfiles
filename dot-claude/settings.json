@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/require-install-wrapper.sh bundle bundle-install yarn yarn-install",
+            "command": "~/.claude/hooks/require-install-wrapper.py bundle bundle-install yarn yarn-install",
             "timeout": 10
           },
           {
