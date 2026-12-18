@@ -13,8 +13,10 @@ Create a pull request for the current branch, with the body written by the
 (`gh pr checks --watch`). When a check fails, fix the cause, push, and watch
 again.
 
-Review later commits the same way before you push them to the pull request,
-except those that only fix a failing check.
+Before each later push, review the unpushed commits the same way, as one
+range. A commit that only applies findings from the review just run gets the
+built-in `code-review --fix` alone; one that only fixes a failing check gets
+no review.
 
 Stop when every check passes, or when the same check has failed twice for a
 reason you can't fix on this branch. Finish by reporting which checks passed
