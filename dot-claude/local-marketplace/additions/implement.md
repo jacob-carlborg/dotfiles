@@ -1,3 +1,7 @@
+## Full test suite
+
+Run the full suite locally only when the project and your memory allow it. Otherwise CI's run is the full-suite check: say so in the summary.
+
 ## Before committing
 
 1. Run both reviews once: `mattpocock:code-review` (Standards + Spec) and the built-in `code-review --fix`. Pass the diff range, the tickets and their parent spec to both, e.g. `code-review --fix <range> Spec: <ticket>, parent <spec>`.
