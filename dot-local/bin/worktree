@@ -19,11 +19,13 @@ function usage
     echo "                           to the right, with <url> in a browser tab beside it. <url>"
     echo "                           defaults to the issue whose number ends the directory name."
     echo "                           Gives up when process <pid> exits first"
-    echo "  done [name]              remove a worktree, its branch and its database. With no"
-    echo "                           name, removes the worktree you are in, or picks with fzf."
-    echo "                           Runs from the main checkout (the fish wrapper cds there first)"
+    echo "  done [name]              remove a worktree, its database, the branch it was created"
+    echo "                           on and the branch it has checked out. <name> is the"
+    echo "                           worktree's name or branch. With no name, removes the"
+    echo "                           worktree you are in, or picks with fzf. Runs from the main"
+    echo "                           checkout (the fish wrapper cds there first)"
     echo "  main                     print the path of the main checkout"
-    echo "  current                  print the branch of the worktree you are in"
+    echo "  current                  print the name of the worktree you are in"
     echo "  --help, -h               show this message"
 end
 
@@ -95,15 +97,12 @@ function switch_lines --description "'<label>\t<path>' for every worktree"
     end
 end
 
-function done_lines --description "'<branch>\t<branch>' for every worktree that can be removed"
+function done_lines --description "'<name>\t<path>' for every worktree that can be removed"
     set -l records (worktree_records)
 
     for record in $records[2..-1]
-        set -l branch (record_branch $record)
-
-        if test -n "$branch"
-            printf '%s\t%s\n' $branch $branch
-        end
+        set -l path (record_path $record)
+        printf '%s\t%s\n' (basename $path) $path
     end
 end
 
@@ -112,25 +111,23 @@ function main_path --description "the path of the main checkout"
     record_path $records[1]
 end
 
-function current_branch --description "the branch of the worktree we are in, unless that is the main checkout"
-    set -l toplevel (git rev-parse --show-toplevel 2>/dev/null)
-    or return 1
-
-    set -l records (worktree_records)
-
-    for record in $records[2..-1]
-        if test (record_path $record) = "$toplevel"
-            set -l branch (record_branch $record)
-
-            test -n "$branch"
-            or return 1
-
-            echo $branch
+function record_at -a path --description "the record of the worktree at path"
+    for record in (worktree_records)
+        if test (record_path $record) = "$path"
+            echo $record
             return 0
         end
     end
 
     return 1
+end
+
+function current_path --description "the path of the worktree we are in, unless that is the main checkout"
+    set -l toplevel (git rev-parse --show-toplevel 2>/dev/null)
+    or return 1
+
+    test "$toplevel" != (main_path)
+    and echo $toplevel
 end
 
 function paths_matching -a query --description "paths of the worktrees named by query, exact matches winning"
@@ -155,21 +152,17 @@ function paths_matching -a query --description "paths of the worktrees named by 
     end
 end
 
-function cmd_switch -a query
-    if test (count $argv) -gt 1
-        echo "usage: worktree switch [name]" >&2
-        return 1
+function removable_paths_matching -a query --description "paths_matching, without the main checkout"
+    set -l main (main_path)
+
+    for path in (paths_matching $query)
+        test "$path" != "$main"
+        and echo $path
     end
+end
 
-    require_repo
-    or return 1
-
-    if test -z "$query"
-        pick "switch to:" (switch_lines)
-        return $status
-    end
-
-    set -l paths (paths_matching $query)
+function single_path -a query --description "the one path given, or an error saying what query matched"
+    set -l paths $argv[2..-1]
 
     switch (count $paths)
         case 0
@@ -181,6 +174,22 @@ function cmd_switch -a query
             echo "worktree: '$query' matches several worktrees:" >&2
             printf '  %s\n' $paths >&2
             return 1
+    end
+end
+
+function cmd_switch -a query
+    if test (count $argv) -gt 1
+        echo "usage: worktree switch [name]" >&2
+        return 1
+    end
+
+    require_repo
+    or return 1
+
+    if test -z "$query"
+        pick "switch to:" (switch_lines)
+    else
+        single_path $query (paths_matching $query)
     end
 end
 
@@ -262,7 +271,31 @@ function cmd_side_pane -a pid worktree url
     end
 end
 
-function cmd_done -a name
+function path_to_remove -a query --description "the worktree query names, else the one we are in, else one picked with fzf"
+    if test -n "$query"
+        single_path $query (removable_paths_matching $query)
+    else
+        current_path
+        or pick "remove:" (done_lines)
+    end
+end
+
+function delete_branches --description "delete each of the given branches that exists"
+    set -l result 0
+
+    for branch in $argv
+        git show-ref --verify --quiet refs/heads/$branch
+        or continue
+
+        echo "deleting branch '$branch'"
+        git branch -d $branch
+        or set result 1
+    end
+
+    return $result
+end
+
+function cmd_done -a query
     if test (count $argv) -gt 1
         echo "usage: worktree done [name]" >&2
         return 1
@@ -271,16 +304,19 @@ function cmd_done -a name
     require_repo
     or return 1
 
-    if test -z "$name"
-        set name (current_branch)
-        or set name (pick "remove:" (done_lines))
-        or return 1
-    end
+    set -l path (path_to_remove $query)
+    or return 1
+
+    set -l name (basename $path)
+    set -l branch (record_branch (record_at $path))
 
     cd (main_path)
     or return 1
 
-    exec workz done -d --cleanup-db $name
+    workz done --cleanup-db $name
+    or return 1
+
+    delete_branches $name $branch
 end
 
 function cmd_main
@@ -294,7 +330,10 @@ function cmd_current
     require_repo
     or return 1
 
-    current_branch
+    set -l path (current_path)
+    or return 1
+
+    basename $path
 end
 
 switch "$argv[1]"
