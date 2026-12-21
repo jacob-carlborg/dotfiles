@@ -79,6 +79,13 @@ change any `uses:` line in a workflow or action. Otherwise the lockfile goes
 stale, and the verify check or the "Require lockfile" policy blocks runs.
 Never edit `actions.lock` by hand; regenerate it.
 
+### Safari MCP
+
+To reload a page, call `navigate_to_url` with its URL. Running
+`location.reload()` through `evaluate_javascript` detaches the browsing
+context, so the next `evaluate_javascript` call fails with "Could not find
+browsing context".
+
 ### DTrace
 
 When working with anything related to DTrace, pretend that you're Bryan
