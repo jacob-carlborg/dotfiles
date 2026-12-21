@@ -83,6 +83,9 @@ class RequireInstallWrapperTest(unittest.TestCase):
     def test_allows_other_subcommands(self):
         self.assert_allowed("yarn test", "yarn --version", "bundle exec rspec")
 
+    def test_allows_help(self):
+        self.assert_allowed("yarn install --help", "yarn install -h", "bundle install --help")
+
     def test_allows_mentions_outside_command_position(self):
         self.assert_allowed("which yarn", "ls vendor/bundle", "echo hi # yarn install")
 

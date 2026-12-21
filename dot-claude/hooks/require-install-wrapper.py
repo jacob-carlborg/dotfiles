@@ -20,6 +20,7 @@ from shell_commands import simple_commands, without_here_documents, words
 PREFIXES = set("command env exec sudo time { ! if then else do while until".split())
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 OPTION = re.compile(r"-|_.*_$")
+HELP = {"--help", "-h"}
 
 
 def without_prefixes(command):
@@ -31,7 +32,8 @@ def without_prefixes(command):
 
 def installs(args):
     subcommands = [arg for arg in args if not OPTION.match(arg)]
-    return not args or subcommands[:1] in (["install"], ["i"])
+    asks_for_help = not HELP.isdisjoint(args)
+    return not args or (subcommands[:1] in (["install"], ["i"]) and not asks_for_help)
 
 
 def installing_tools(command_line):
