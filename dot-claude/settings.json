@@ -81,7 +81,8 @@
     "command": "~/.claude/statusline.sh"
   },
   "enabledPlugins": {
-    "mattpocock@dotfiles": true
+    "mattpocock@dotfiles": true,
+    "claude-security@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
