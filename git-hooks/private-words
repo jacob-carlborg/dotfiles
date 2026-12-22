@@ -1,0 +1,12 @@
+#!/bin/sh
+patterns=${DOTFILES_PRIVATE_PATTERNS:-$HOME/.config/dotfiles/private-patterns}
+
+if [ ! -s "$patterns" ]; then
+  echo "Can't check $1 for private words: $patterns is missing. Put one extended regular expression per line in it." >&2
+  exit 1
+fi
+
+found=$(grep -i -E -f "$patterns") || exit 0
+
+printf '%s\n' "This repository is public, but private words are in $1:" "$found" "Remove them, then commit again." >&2
+exit 1

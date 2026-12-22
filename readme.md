@@ -32,6 +32,16 @@ repository with hidden files.
     ./link.sh
     ```
 
+1. Turn on the Git hooks that keep private words, such as an employer's name,
+    out of this public repository:
+
+    ```
+    git config core.hooksPath git-hooks
+    ```
+
+    They read the words from `~/.config/dotfiles/private-patterns`, one
+    extended regular expression per line, matched without regard to case.
+
 ### Adding New Files
 
 1. Add the files to this project. If the target filename should have the `.`

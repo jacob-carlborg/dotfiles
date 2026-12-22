@@ -1,0 +1,2 @@
+#!/bin/sh
+git stripspace --strip-comments < "$1" | "$(dirname "$0")/private-words" "the commit message"
