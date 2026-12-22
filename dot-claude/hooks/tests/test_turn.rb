@@ -307,6 +307,39 @@ class TurnTest < Minitest::Test
     assert_reported "# old ruby"
   end
 
+  def test_reports_leftover_conflict_marker
+    edit("README.md", "a\nb\n", "a\n||||||| parent of 1234567\nb\n")
+
+    assert_reported "README.md:\n  ||||||| parent of 1234567"
+  end
+
+  def test_reports_every_kind_of_conflict_marker
+    write("a.txt", "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\n")
+
+    %w[<<<<<<< ======= >>>>>>>].each { |marker| assert_reported marker }
+  end
+
+  def test_reports_conflict_marker_committed_during_the_turn
+    turn do
+      put("a.txt", "a\n>>>>>>> topic\n")
+      commit
+    end
+
+    assert_reported ">>>>>>> topic"
+  end
+
+  def test_ignores_longer_run_of_marker_characters
+    write("a.md", "Title\n========\n<<<<<<<< not a marker\n")
+
+    assert_quiet
+  end
+
+  def test_ignores_marker_characters_followed_by_text
+    write("a.md", "=======text\n>>>>>>>text\n")
+
+    assert_quiet
+  end
+
   private
 
   def branch_behind_upstream_comment

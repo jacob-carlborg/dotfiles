@@ -5,6 +5,7 @@ require "json"
 
 require_relative "turn/baseline"
 require_relative "turn/comment_check"
+require_relative "turn/conflict_marker_check"
 require_relative "turn/ruby_lint"
 require_relative "turn/work_tree"
 
@@ -49,7 +50,7 @@ end
 turn = Turn.new(
   work_tree: work_tree,
   baseline: Baseline.new(work_tree, payload.fetch("session_id")),
-  checks: [CommentCheck.new, RubyLint.new(work_tree.root)]
+  checks: [CommentCheck.new, ConflictMarkerCheck.new, RubyLint.new(work_tree.root)]
 )
 reports = turn.public_send(EVENTS.fetch(payload.fetch("hook_event_name")))
 exit if reports.empty?
