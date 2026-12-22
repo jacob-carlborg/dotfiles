@@ -211,6 +211,24 @@ function open_side_pane_in_background -a name url --description "open the side p
     disown
 end
 
+function branch_from_upstream -a name --description "start a new branch at origin's fetched HEAD, so the worktree doesn't inherit a stale main checkout"
+    git show-ref --verify --quiet refs/heads/$name
+    and return 0
+
+    if not git fetch --quiet origin </dev/null
+        echo "worktree: couldn't fetch origin, so $name starts from the current checkout" >&2
+        return 0
+    end
+
+    set -l base (git rev-parse --verify --quiet 'origin/HEAD^{commit}')
+    or begin
+        echo "worktree: origin/HEAD isn't set (git remote set-head origin --auto), so $name starts from the current checkout" >&2
+        return 0
+    end
+
+    git branch --quiet --no-track $name $base
+end
+
 function cmd_create
     argparse --stop-nonopt 'url=' -- $argv
     or return 1
@@ -225,6 +243,7 @@ function cmd_create
 
     set -l name $argv[1]
 
+    branch_from_upstream $name
     name_cmux_workspace $name
     open_side_pane_in_background $name $_flag_url
 
