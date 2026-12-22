@@ -8,14 +8,14 @@ class Baseline
     @path = work_tree.git_path("claude-turns/#{session}")
   end
 
-  def record(tree)
+  def record(snapshot)
     FileUtils.mkdir_p(File.dirname(path))
-    File.write(path, tree)
+    File.write(path, snapshot.to_s)
   end
 
-  def tree
-    recorded = File.exist?(path) && File.read(path)
-    recorded if recorded && work_tree.holds?(recorded)
+  def snapshot
+    recorded = File.exist?(path) && Snapshot.parse(File.read(path))
+    recorded if recorded && work_tree.holds?(recorded.tree)
   end
 
   private

@@ -4,7 +4,37 @@ require "fileutils"
 require "open3"
 require "tmpdir"
 
-Change = Struct.new(:path, :removed, :added)
+Change = Struct.new(:path, :removed, :added) do
+  def self.none(path)
+    new(path, [], [])
+  end
+
+  def without(other)
+    Change.new(path, subtract(removed, other.removed), subtract(added, other.added))
+  end
+
+  def empty?
+    removed.empty? && added.empty?
+  end
+
+  private
+
+  def subtract(lines, others)
+    remaining = others.each_with_object(Hash.new(0)) { |line, count| count[line] += 1 }
+    lines.reject { |line| (remaining[line] -= 1) >= 0 }
+  end
+end
+
+Snapshot = Struct.new(:tree, :base) do
+  def self.parse(text)
+    tree, base = text.split
+    new(tree.to_s, base)
+  end
+
+  def to_s
+    [tree, base].compact.join(" ")
+  end
+end
 
 class WorkTree
   GitError = Class.new(StandardError)
@@ -21,17 +51,14 @@ class WorkTree
   end
 
   def snapshot
-    Dir.mktmpdir do |directory|
-      index = { "GIT_INDEX_FILE" => copy_of_index(directory) }
-      git("add", "--all", env: index)
-      git("write-tree", env: index).chomp
-    end
+    Snapshot.new(tree, base)
   end
 
   def changes(from, to)
-    patch = git("diff-tree", "-r", "-p", "-M", "--unified=0", "--diff-filter=d", from, to)
-    own = paths_unlike_upstream(to)
-    Patch.new(patch).changes.select { |change| own.include?(change.path) }
+    arrived = arrived_from_upstream(from, to)
+    own_changes(from.tree, to.tree).map do |change|
+      change.without(arrived.fetch(change.path) { Change.none(change.path) })
+    end.reject(&:empty?)
   end
 
   def holds?(tree)
@@ -53,6 +80,35 @@ class WorkTree
   end
 
   private
+
+  def tree
+    Dir.mktmpdir do |directory|
+      index = { "GIT_INDEX_FILE" => copy_of_index(directory) }
+      git("add", "--all", env: index)
+      git("write-tree", env: index).chomp
+    end
+  end
+
+  def base
+    git("merge-base", "HEAD", UPSTREAM).chomp
+  rescue GitError
+    nil
+  end
+
+  def own_changes(from, to)
+    own = paths_unlike_upstream(to)
+    diff(from, to).select { |change| own.include?(change.path) }
+  end
+
+  def arrived_from_upstream(from, to)
+    return {} unless from.base && to.base
+
+    diff(from.base, to.base).map { |change| [change.path, change] }.to_h
+  end
+
+  def diff(from, to)
+    Patch.new(git("diff-tree", "-r", "-p", "-M", "--unified=0", "--diff-filter=d", from, to)).changes
+  end
 
   def copy_of_index(directory)
     copy = File.join(directory, "index")

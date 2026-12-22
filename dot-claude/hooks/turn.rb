@@ -21,7 +21,7 @@ class Turn
   end
 
   def finish
-    from = baseline.tree
+    from = baseline.snapshot
     to = work_tree.snapshot
     baseline.record(to)
     from ? reports(work_tree.changes(from, to)) : []

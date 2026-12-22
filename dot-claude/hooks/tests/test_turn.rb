@@ -225,6 +225,35 @@ class TurnTest < Minitest::Test
     assert_quiet
   end
 
+  def test_ignores_comment_rebased_from_upstream
+    branch_behind_upstream_comment
+
+    turn { git("rebase", "--quiet", "origin/HEAD") }
+
+    assert_quiet
+  end
+
+  def test_reports_own_comment_after_rebasing_onto_upstream
+    branch_behind_upstream_comment
+
+    turn do
+      git("rebase", "--quiet", "origin/HEAD")
+      put("a.rb", "# mine\n#{File.read(File.join(@repository, "a.rb"))}")
+    end
+
+    assert_reported "# mine"
+    refute_includes @stderr, "# theirs"
+  end
+
+  def test_lints_no_file_changed_only_by_upstream
+    put(".rubocop.yml", "")
+    branch_behind_upstream_comment
+
+    turn { git("rebase", "--quiet", "origin/HEAD") }
+
+    assert_quiet
+  end
+
   def test_leaves_the_index_alone
     put("a.rb", "x = 1\n")
     turn { put("b.rb", "y = 1\n") }
@@ -279,6 +308,19 @@ class TurnTest < Minitest::Test
   end
 
   private
+
+  def branch_behind_upstream_comment
+    put("a.rb", "a\nb\nc\nd\ne\n")
+    commit
+    git("switch", "--quiet", "--create", "feature")
+    put("a.rb", "A\nb\nc\nd\ne\n")
+    commit
+    git("switch", "--quiet", "-")
+    put("a.rb", "a\nb\nc\nd\n# theirs\ne\n")
+    commit
+    git("update-ref", "refs/remotes/origin/HEAD", "HEAD")
+    git("switch", "--quiet", "feature")
+  end
 
   def edit(name, old, new)
     put(name, old)
